@@ -11,8 +11,7 @@ export async function mockRequest(path, opts = {}) {
     return { access: "mock", refresh: "mock", role: email.startsWith("admin") ? "corpus_admin" : "student" };
   }
   if (path === "/me/") return { email: account(), role: localStorage.getItem("role") || "student" };
-  if (path === "/documents/" && opts.method === "POST") return { id: "mock-1", title: "Regulamin studiów", status: "ready" };
-  if (path === "/documents/") return [];
+  if (path.startsWith("/documents/")) return mockDocuments(path, opts);
 
   const threads = JSON.parse(localStorage.getItem(historyKey()) || "[]");
   if (path === "/conversations/") {
@@ -45,4 +44,50 @@ export async function mockRequest(path, opts = {}) {
     return result;
   }
   throw new Error("mock: " + path);
+}
+
+
+function mockDocuments(path, opts) {
+  const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+  if (!account().startsWith("admin")) return fail(403, "Brak uprawnien.");
+  const docs = JSON.parse(localStorage.getItem("mock-documents") || "[]");
+  const save = () => localStorage.setItem("mock-documents", JSON.stringify(docs));
+  if (path === "/documents/" && opts.method === "POST") {
+    const file = opts.form?.get("file");
+    if (!file?.name?.toLowerCase().endsWith(".pdf")) return fail(400, "Wybierz plik PDF.");
+    const doc = { id: crypto.randomUUID(), title: opts.form.get("title") || file.name,
+      created_at: new Date().toISOString(), status: "processing", failure_reason: "",
+      page_count: 0, chunk_count: 0, finish_at: Date.now() + 2000,
+      demo_failure: file.name.toLowerCase().includes("scan") };
+    docs.unshift(doc);
+    save();
+    return doc;
+  }
+  if (path === "/documents/" && (!opts.method || opts.method === "GET")) {
+    for (const doc of docs) {
+      if (doc.status === "processing" && Date.now() >= doc.finish_at) {
+        Object.assign(doc, doc.demo_failure
+          ? { status: "failed", failure_reason: "PDF nie zawiera warstwy tekstowej." }
+          : { status: "ready", page_count: 3, chunk_count: 8, failure_reason: "" });
+      }
+    }
+    save();
+    return docs;
+  }
+  const match = path.match(/^\/documents\/([^/]+)\/(reindex\/)?$/);
+  const index = docs.findIndex(doc => doc.id === match?.[1]);
+  if (index < 0) return fail(404, "Nie znaleziono dokumentu.");
+  const doc = docs[index];
+  if (["uploaded", "processing"].includes(doc.status)) return fail(409, "Dokument jest przetwarzany.");
+  if (match[2] && opts.method === "POST") {
+    Object.assign(doc, { status: "processing", failure_reason: "", finish_at: Date.now() + 2000 });
+    save();
+    return doc;
+  }
+  if (!match[2] && opts.method === "DELETE") {
+    docs.splice(index, 1);
+    save();
+    return null;
+  }
+  return fail(405, "Niedozwolona operacja.");
 }

@@ -29,3 +29,21 @@ button{background:#2457d6;color:#fff;border:0;cursor:pointer}button:disabled{opa
 .chat-thread .sources summary{cursor:pointer;color:#173eac}
 .chat-thread .sources .card{margin:8px 0 0}
 @media(max-width:800px){.chat{grid-template-columns:minmax(0,1fr)}}
+.documents-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.documents-heading h2{font-size:1.2rem}
+.upload form{align-items:flex-end}
+.upload label{display:grid;gap:6px;min-width:0}
+.upload label input{max-width:100%;box-sizing:border-box}
+.document-list{list-style:none;padding:0;margin:20px 0 0}
+.document-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid #e2e5ec}
+.document-row>div:first-child{min-width:0;flex:1}
+.document-row h3{margin:0 0 8px;overflow-wrap:anywhere;font-size:1rem}
+.document-row time{display:inline-block;font-size:.85rem;color:#666;margin:4px 8px}
+.document-status{display:inline-block;padding:4px 8px;border-radius:4px;background:#eef0f4;font-size:.85rem}
+.status-ready{background:#e2f4e8;color:#18552c}.status-failed{background:#fdecec;color:#992525}
+.status-processing,.status-uploaded{background:#fff3d4;color:#735100}
+.document-actions{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+button.danger{background:#a52d2d}
+.delete-confirmation{flex-basis:100%;background:#fff4f4;padding:12px;border-radius:6px}
+.delete-confirmation button{margin-right:8px}
+@media(max-width:600px){.upload form{display:grid}.document-actions{width:100%}.documents-heading{align-items:flex-start}}

@@ -14,7 +14,7 @@ export const session = {
 };
 
 export async function api(path, { method = "GET", json, form } = {}) {
-  if (USE_MOCK) return mockRequest(path, { method, body: json ? JSON.stringify(json) : undefined });
+  if (USE_MOCK) return mockRequest(path, { method, body: json ? JSON.stringify(json) : undefined, form });
   const headers = {};
   if (session.token) headers.Authorization = `Bearer ${session.token}`;
   if (json) headers["Content-Type"] = "application/json";
