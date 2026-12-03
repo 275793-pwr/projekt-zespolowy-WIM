@@ -42,7 +42,7 @@ backend/
   config/       settings, urls, wsgi
   accounts/     User (UUID, e-mail, rola), OAuthAccount, logowanie JWT, /api/me/, uprawnienia
   documents/    Document, DocumentChunk, chunking.py, indexing.py, vectorstore.py, upload API
-  chat/         Conversation, Message, Citation, MessageFeedback, QueryLog, rag.py, /api/ask/
+  chat/         Conversation, Message, Citation, MessageFeedback, QueryLog, rag.py, /api/ask/, /api/conversations/
   llm/client.py JEDYNY moduł wołający API modelu (czat + embeddingi, retry, timeout)
   eval/         przykładowy PDF + 10 pytań testowych do doboru progu
 ```
@@ -241,6 +241,13 @@ Cytaty budowane są z fragmentów, które **faktycznie poszły do modelu** (te z
 
 Wiadomość asystenta, jej cytaty i wpis w `query_logs` zapisują się w jednym `transaction.atomic()`. Jeśli cokolwiek się nie powiedzie (np. drugi cytat), cofa się całość, więc nigdy nie ma odpowiedzi bez źródeł ani źródeł bez odpowiedzi.
 
+### Historia rozmów
+
+- `GET /api/conversations/`: własne rozmowy od ostatnio aktywnej: `[{"id", "title", "updated_at"}]`; `updated_at` to czas ostatniej wiadomości.
+- `GET /api/conversations/{id}/`: `{"id", "title", "messages"}`, wiadomości chronologicznie. Wiadomość użytkownika ma `id`, `role`, `content`; asystenta dodatkowo `status` i `sources` (kształt jak w `/api/ask/`).
+- Cudza i nieistniejąca rozmowa dają 404, także dla administratora.
+- Usunięcie dokumentu usuwa jego cytaty, więc starsze odpowiedzi tracą te źródła.
+
 ## 7. Trzy statusy odpowiedzi
 
 ```mermaid
@@ -329,5 +336,4 @@ flowchart TD
 | Celery przy indeksowaniu | `documents/indexing.py::index_document` bez zmian, tylko wywołanie z zadania |
 | Google OAuth | tabela `oauth_accounts` jest już powiązana z `users` |
 | Oceny odpowiedzi | tabela `message_feedback` |
-| Historia rozmów | `/api/conversations/`; `conversation_id` jest już zwracany i przyjmowany |
 | Zmiana dostawcy LLM | wyłącznie `llm/client.py` oraz zmienne w `.env` |

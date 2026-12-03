@@ -38,6 +38,26 @@ Tworzone automatycznie przy pierwszym uruchomieniu (gdy baza nie ma jeszcze uży
 
 To konta wyłącznie testowe, nie używaj ich na środowisku produkcyjnym.
 
+## Testy
+
+Testy leżą w katalogu `tests/` (poza obrazami Dockera). Uruchamiaj z katalogu głównego repozytorium:
+
+```
+# frontend: smoke test historii na danych testowych
+node tests/frontend/history-smoke.mjs
+
+# integracyjne: działająca aplikacja, domyślnie http://localhost:3000 (E2E_BASE_URL zmienia adres)
+python3 tests/e2e/history_api.py first   # API: dwa konta, własne rozmowy, źródła
+python3 tests/e2e/history_ui.py          # przeglądarka: odświeżenie, ponowne logowanie, telefon (Playwright)
+python3 tests/e2e/history_api.py after   # po ponownym wdrożeniu: rozmowy nadal są
+```
+
+Lokalnie bez klucza API: `docker compose -f docker-compose.yml -f tests/e2e/compose.yml up -d --build` podmienia model na atrapę (`tests/e2e/stub_llm.py`), tak jak w CI.
+
+Workflow `.github/workflows/tests.yml` uruchamia backend (pytest), frontend (smoke test + build) i testy integracyjne (Docker, przeglądarka, ponowne wdrożenie) przy każdym pushu na każdej gałęzi i przy pull requestach. Jest niezależny od `deploy.yml`.
+
+Testy `e2e` zostawiają dane (wgrany PDF, rozmowy) w testowanej instancji. Testy jednostkowe API są w `backend/tests/` (`pytest`).
+
 ## Role
 
 - **Student** – zadaje pytania.
