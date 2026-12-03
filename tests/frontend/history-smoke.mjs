@@ -4,7 +4,7 @@ globalThis.localStorage = {
   getItem: key => storage.get(key) ?? null,
   setItem: (key, value) => storage.set(key, value),
 };
-const { mockRequest } = await import("./src/mock.js");
+const { mockRequest } = await import("../../frontend/src/mock.js");
 const login = email => mockRequest("/auth/login/", { body: JSON.stringify({ email }) });
 const ask = data => mockRequest("/ask/", { body: JSON.stringify(data) });
 await login("student@example.com");
@@ -14,7 +14,7 @@ assert.ok(first.conversation_id);
 const second = await ask({ question: "Jak ugotować żurek?", conversation_id: first.conversation_id });
 assert.equal(second.conversation_id, first.conversation_id);
 assert.equal(second.status, "refused");
-const { mockRequest: afterReload } = await import("./src/mock.js?reload");
+const { mockRequest: afterReload } = await import("../../frontend/src/mock.js?reload");
 const history = await afterReload("/conversations/");
 assert.equal(history.length, 1);
 const thread = await afterReload("/conversations/" + first.conversation_id + "/");
