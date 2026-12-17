@@ -26,7 +26,7 @@ class IndexingBusy(Exception):
     """Ten dokument jest już indeksowany przez inne zadanie."""
 
 
-def _claim(document):
+def claim_for_indexing(document):
     """Atomowo ustawia status "processing"; zwraca False, gdy indeksowanie już trwa.
 
     Jedno zapytanie UPDATE z warunkiem, więc dwa równoległe zadania nie przejdą oba. Status "processing"
@@ -99,23 +99,22 @@ def _build_index(document):
     _store_chunks(document, chunks, vectors)
 
 
-def index_document(document):
-    """Indeksowanie synchroniczne; później można je opakować w zadanie Celery bez zmian.
+def index_document(document, claimed=False):
+    """Indeksuje dokument; to samo wywołuje zadanie Celery.
 
-    Rzuca IndexingBusy, gdy dokument jest już indeksowany. Ponowny przebieg (retry zadania albo reindeksacja)
-    zastępuje stary indeks nowym."""
-    if not _claim(document):
+    Rzuca IndexingBusy, gdy dokument jest już indeksowany. claimed=True oznacza, że status "processing" ustawił
+    już ten, kto zakolejkował zadanie (claim_for_indexing). Ponowny przebieg (retry zadania albo reindeksacja)
+    zastępuje stary indeks nowym. Nieoczekiwany wyjątek kończy się statusem "failed", a nie wiszącym "processing"."""
+    if not claimed and not claim_for_indexing(document):
         raise IndexingBusy(str(document.pk))
     try:
         _build_index(document)
     except IndexingError as error:
         _set_status(document, DocumentStatus.FAILED, str(error))
+    except Exception as error:
+        logger.exception("unexpected indexing error")
+        _set_status(document, DocumentStatus.FAILED, f"Nieoczekiwany błąd indeksowania: {error}")
     return document
-
-
-def reindex_document(document):
-    """Indeksuje dokument od nowa (np. po zmianie modelu embeddingów albo po błędzie)."""
-    return index_document(document)
 
 
 def delete_document(document):

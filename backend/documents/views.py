@@ -5,9 +5,10 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsCorpusAdmin
 
-from .indexing import IndexingBusy, delete_document, index_document, reindex_document
+from .indexing import IndexingBusy, delete_document
 from .models import Document
 from .serializers import DocumentCreateSerializer, DocumentSerializer
+from .tasks import start_indexing
 
 
 class DocumentListCreateView(APIView):
@@ -22,7 +23,7 @@ class DocumentListCreateView(APIView):
         file = serializer.validated_data["file"]
         title = serializer.validated_data.get("title") or file.name.rsplit(".", 1)[0]
         document = Document.objects.create(title=title, file=file, uploaded_by=request.user)
-        index_document(document)
+        start_indexing(document)
         return Response(
             {
                 "id": str(document.id),
@@ -51,7 +52,10 @@ class DocumentReindexView(APIView):
     def post(self, request, pk):
         document = get_object_or_404(Document, pk=pk)
         try:
-            reindex_document(document)
+            queued = start_indexing(document)
         except IndexingBusy:
             return Response({"detail": "Dokument jest właśnie indeksowany."}, status=status.HTTP_409_CONFLICT)
-        return Response(DocumentSerializer(document).data)
+        document.refresh_from_db()
+        return Response(
+            DocumentSerializer(document).data, status=status.HTTP_202_ACCEPTED if queued else status.HTTP_200_OK
+        )

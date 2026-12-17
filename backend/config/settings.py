@@ -59,6 +59,8 @@ GOOGLE_ALLOWED_DOMAINS = [d.strip().lower() for d in env("GOOGLE_ALLOWED_DOMAINS
 MAX_PDF_BYTES = int(env("MAX_PDF_MB", "20")) * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_PDF_BYTES + 1024 * 1024
 # Status "processing" starszy niż tyle minut uznajemy za porzucony (np. po restarcie workera).
+# Adres brokera Celery (np. redis://redis:6379/0). Pusty = indeksowanie synchroniczne w żądaniu HTTP.
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", "")
 INDEXING_STALE_MINUTES = int(env("INDEXING_STALE_MINUTES", "30"))
 
 # --- LLM / RAG ---

@@ -6,6 +6,7 @@ pypdf>=5.0
 chromadb>=1.0
 requests>=2.32
 google-auth>=2.30
+celery[redis]>=5.4
 gunicorn>=23
 pytest>=8
 pytest-django>=4.9
