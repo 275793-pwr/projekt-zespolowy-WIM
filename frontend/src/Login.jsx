@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import GoogleLogin from "./GoogleLogin.jsx";
 import { api } from "./api.js";
 
 export default function Login({ onLogin }) {
@@ -7,17 +8,26 @@ export default function Login({ onLogin }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(event) {
-    event.preventDefault();
+  const pending = useRef(false);
+
+  async function login(path, json) {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError("");
     try {
-      onLogin(await api("/auth/login/", { method: "POST", json: { email, password } }));
+      onLogin(await api(path, { method: "POST", json }));
     } catch (err) {
-      setError(err.status === 401 ? "Nieprawidłowy e-mail lub hasło." : err.message);
+      setError(path === "/auth/login/" && err.status === 401 ? "Nieprawidłowy e-mail lub hasło." : err.message);
     } finally {
+      pending.current = false;
       setBusy(false);
     }
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    login("/auth/login/", { email, password });
   }
 
   return (
@@ -27,6 +37,7 @@ export default function Login({ onLogin }) {
       <input type="password" placeholder="Hasło" value={password} onChange={(e) => setPassword(e.target.value)} required />
       {error && <p className="error" role="alert">{error}</p>}
       <button disabled={busy}>{busy ? "Logowanie…" : "Zaloguj"}</button>
+      <GoogleLogin busy={busy} onCredential={credential => login("/auth/google/", { credential })} />
     </form>
   );
 }

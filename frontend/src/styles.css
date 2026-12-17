@@ -5,6 +5,8 @@ input,button{font:inherit;padding:8px 12px;border:1px solid #ccd;border-radius:6
 button{background:#2457d6;color:#fff;border:0;cursor:pointer}button:disabled{opacity:.5}
 button.danger{background:#c0392b;padding:2px 8px;margin-left:8px}
 .login{max-width:320px;margin:15vh auto;display:flex;flex-direction:column;gap:10px}
+.login-divider{display:flex;align-items:center;gap:12px;color:#58647a;font-size:14px}
+.login-divider::before,.login-divider::after{content:"";flex:1;height:1px;background:#ccd}
 .chat{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:800px){.chat{grid-template-columns:1fr}}
 .chat form{display:flex;gap:8px}.chat form input{flex:1}
 .box{margin-top:12px;padding:14px;border-radius:8px;background:#fff;border-left:5px solid #2457d6;white-space:pre-wrap}

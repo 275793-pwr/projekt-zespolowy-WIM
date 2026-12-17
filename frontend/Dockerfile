@@ -4,6 +4,7 @@ COPY package.json ./
 RUN npm install
 COPY . .
 ARG VITE_USE_MOCK=false
+ARG VITE_GOOGLE_CLIENT_ID
 ENV VITE_USE_MOCK=$VITE_USE_MOCK
 RUN npm run build
 

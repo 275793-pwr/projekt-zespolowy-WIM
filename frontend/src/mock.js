@@ -5,6 +5,11 @@ const historyKey = () => "mock-conversations:" + account();
 export async function mockRequest(path, opts = {}) {
   await wait(250);
   const body = opts.body ? JSON.parse(opts.body) : {};
+  if (path === "/auth/google/") {
+    if (!body.credential) throw Object.assign(new Error("Brak tokenu Google."), { status: 400 });
+    localStorage.setItem("mock-email", "student@example.com");
+    return { access: "mock", refresh: "mock", role: "student" };
+  }
   if (path === "/auth/login/") {
     const email = body.email.trim().toLowerCase();
     localStorage.setItem("mock-email", email);
