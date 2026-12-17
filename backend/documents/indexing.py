@@ -24,9 +24,15 @@ def _set_status(document, status, failure_reason=""):
     document.save(update_fields=["status", "failure_reason", "updated_at"])
 
 
+def fail_document(document, reason):
+    _set_status(document, DocumentStatus.FAILED, reason)
+
+
 def _store_chunks(document, chunks, vectors):
     """Zapisuje fragmenty w SQL i wektory w Chroma; przy błędzie nie zostaje żadne z nich."""
     chroma_ids = [str(uuid.uuid4()) for _ in chunks]
+    # ponowne indeksowanie (np. po restarcie workera): wektory z poprzedniej próby nie mogą zostać w Chroma
+    stale_ids = list(document.chunks.values_list("chroma_id", flat=True))
     try:
         with transaction.atomic():
             DocumentChunk.objects.filter(document=document).delete()
@@ -46,6 +52,10 @@ def _store_chunks(document, chunks, vectors):
         logger.exception("indexing failed")
         vectorstore.delete_ids(chroma_ids)
         raise IndexingError(f"Błąd zapisu indeksu: {error}") from error
+    try:
+        vectorstore.delete_ids(stale_ids)
+    except Exception:  # sieroty w Chroma nie wpływają na wyniki (brak wiersza SQL), więc tylko log
+        logger.exception("could not remove stale vectors of document %s", document.id)
 
 
 def _build_index(document):
@@ -68,7 +78,7 @@ def _build_index(document):
 
 
 def index_document(document):
-    """Indeksowanie synchroniczne; później można je opakować w zadanie Celery bez zmian."""
+    """Indeksowanie synchroniczne; wołane z zadania Celery (`documents.tasks`) lub bezpośrednio w testach."""
     _set_status(document, DocumentStatus.PROCESSING)
     try:
         _build_index(document)

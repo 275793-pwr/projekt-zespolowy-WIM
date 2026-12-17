@@ -53,6 +53,8 @@ SIMPLE_JWT = {
 
 MEDIA_ROOT = env("MEDIA_ROOT", str(BASE_DIR / "media"))
 CHROMA_PATH = env("CHROMA_PATH", str(BASE_DIR / "chroma"))
+CHROMA_HOST = env("CHROMA_HOST", "")  # niepusty: osobny serwer Chroma (wspólny dla API i workera)
+CHROMA_PORT = int(env("CHROMA_PORT", "8000"))
 MAX_PDF_BYTES = int(env("MAX_PDF_MB", "20")) * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_PDF_BYTES + 1024 * 1024
 
@@ -69,3 +71,20 @@ SIMILARITY_THRESHOLD = float(env("SIMILARITY_THRESHOLD", "0.23"))
 TOP_K = 5
 CHUNK_SIZE = (800, 1000)
 CHUNK_OVERLAP = 150
+
+# --- Celery (indeksowanie PDF w tle) ---
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", "redis://redis:6379/0")
+CELERY_TASK_ALWAYS_EAGER = env("CELERY_TASK_ALWAYS_EAGER", "0") == "1"  # zadania w procesie wywołującym (testy)
+CELERY_TASK_TRACK_STARTED = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # długie zadania: worker nie rezerwuje kolejnych z wyprzedzeniem
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 3600}  # po tylu sekundach nieskwitowane zadanie wraca do kolejki
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
+}

@@ -13,6 +13,14 @@ export default function Upload() {
   const loadDocuments = () => api("/documents/").then(setDocuments).catch(() => {});
   useEffect(() => { loadDocuments(); }, []);
 
+  // indeksowanie trwa w tle (worker): dopóki jakiś dokument jest przetwarzany, odświeżaj listę
+  const processing = documents.some((doc) => doc.status === "processing" || doc.status === "uploaded");
+  useEffect(() => {
+    if (!processing) return undefined;
+    const timer = setInterval(loadDocuments, 3000);
+    return () => clearInterval(timer);
+  }, [processing]);
+
   async function remove(document) {
     if (!window.confirm(`Usunąć dokument „${document.title}”? Tej operacji nie można cofnąć.`)) return;
     try {
@@ -51,7 +59,7 @@ export default function Upload() {
       <form onSubmit={submit}>
         <input placeholder="Tytuł (opcjonalnie)" value={title} onChange={(e) => setTitle(e.target.value)} />
         <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files[0])} />
-        <button disabled={busy || !file}>{busy ? "Indeksowanie…" : "Wgraj"}</button>
+        <button disabled={busy || !file}>{busy ? "Wysyłanie…" : "Wgraj"}</button>
       </form>
       {message && <p>{message}</p>}
       <ul>

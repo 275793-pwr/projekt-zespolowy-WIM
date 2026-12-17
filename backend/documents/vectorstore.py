@@ -1,4 +1,8 @@
-"""Dostęp do wbudowanej bazy wektorowej Chroma."""
+"""Dostęp do bazy wektorowej Chroma.
+
+Z `CHROMA_HOST` (Docker Compose) API i worker łączą się z jednym serwerem Chroma, bo plik wbudowanej bazy (sqlite)
+nie nadaje się do zapisu z dwóch procesów naraz. Bez `CHROMA_HOST` (testy, uruchomienie bez Dockera) baza jest lokalna.
+"""
 from functools import cache
 
 import chromadb
@@ -6,12 +10,15 @@ from django.conf import settings
 
 
 @cache
-def _client(path):
+def _client(host, port, path):
+    if host:
+        return chromadb.HttpClient(host=host, port=port)
     return chromadb.PersistentClient(path=path)
 
 
 def collection():
-    return _client(settings.CHROMA_PATH).get_or_create_collection("chunks", metadata={"hnsw:space": "cosine"})
+    client = _client(settings.CHROMA_HOST, settings.CHROMA_PORT, settings.CHROMA_PATH)
+    return client.get_or_create_collection("chunks", metadata={"hnsw:space": "cosine"})
 
 
 def delete_ids(ids):
