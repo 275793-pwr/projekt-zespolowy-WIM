@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
 
 const dateFormat = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium" });
@@ -28,12 +28,18 @@ export default function Chat() {
   const [historyError, setHistoryError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const historyRequest = useRef(0);
+  const threadRequest = useRef(0);
+  const asking = useRef(false);
 
   async function loadHistory() {
+    const request = ++historyRequest.current;
     setHistoryError("");
     try {
-      setHistory(await api("/conversations/"));
+      const conversations = await api("/conversations/");
+      if (request === historyRequest.current) setHistory(conversations);
     } catch (err) {
+      if (request !== historyRequest.current) return;
       setHistoryError(err.status === 404
         ? "Historia rozmów nie jest jeszcze dostępna."
         : "Nie udało się pobrać historii rozmów.");
@@ -43,19 +49,26 @@ export default function Chat() {
   useEffect(() => { void loadHistory(); }, []);
 
   async function openThread(id) {
+    if (asking.current) return;
+    const request = ++threadRequest.current;
     setBusy("opening");
     setError("");
     try {
-      setThread(await api(`/conversations/${encodeURIComponent(id)}/`));
+      const conversation = await api(`/conversations/${encodeURIComponent(id)}/`);
+      if (request !== threadRequest.current) return;
+      setThread(conversation);
       setQuestion("");
     } catch {
-      setError("Nie udało się otworzyć rozmowy.");
+      if (request === threadRequest.current) setError("Nie udało się otworzyć rozmowy.");
     } finally {
-      setBusy("");
+      if (request === threadRequest.current) setBusy("");
     }
   }
 
   function startThread() {
+    if (asking.current) return;
+    threadRequest.current++;
+    setBusy("");
     setThread(emptyThread);
     setQuestion("");
     setError("");
@@ -64,7 +77,8 @@ export default function Chat() {
   async function ask(event) {
     event.preventDefault();
     const content = question.trim();
-    if (!content || busy) return;
+    if (!content || busy || asking.current) return;
+    asking.current = true;
     setBusy("asking");
     setError("");
     try {
@@ -83,10 +97,11 @@ export default function Chat() {
           { id: result.message_id, role: "assistant", content: result.answer, status: result.status, sources: result.sources }],
       });
       setQuestion("");
-      if (!historyError) void loadHistory();
+      void loadHistory();
     } catch {
       setError("Nie udało się wysłać pytania. Spróbuj ponownie.");
     } finally {
+      asking.current = false;
       setBusy("");
     }
   }
@@ -94,7 +109,7 @@ export default function Chat() {
   return (
     <main className="chat">
       <aside className="chat-history" aria-label="Historia rozmów">
-        <button type="button" disabled={!!busy} onClick={startThread}>Nowa rozmowa</button>
+        <button type="button" disabled={busy === "asking"} onClick={startThread}>Nowa rozmowa</button>
         <h2>Historia rozmów</h2>
         {!history && !historyError && <p className="muted" role="status">Wczytywanie historii…</p>}
         {historyError && <div><p className="muted" role="status">{historyError}</p>
@@ -104,7 +119,7 @@ export default function Chat() {
           {history?.map(item => (
             <li key={item.id}>
               <button type="button" aria-current={thread.id === item.id ? "true" : undefined}
-                disabled={!!busy} onClick={() => openThread(item.id)}>
+                disabled={busy === "asking"} onClick={() => openThread(item.id)}>
                 <span>{item.title || "Rozmowa bez tytułu"}</span>
                 <small>{dateFormat.format(new Date(item.updated_at))}</small>
               </button>

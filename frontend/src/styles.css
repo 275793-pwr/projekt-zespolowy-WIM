@@ -50,3 +50,4 @@ button.danger{background:#a52d2d}
 .delete-confirmation{flex-basis:100%;background:#fff4f4;padding:12px;border-radius:6px}
 .delete-confirmation button{margin-right:8px}
 @media(max-width:600px){.upload form{display:grid}.document-actions{width:100%}.documents-heading{align-items:flex-start}}
+@media(max-width:480px){.app header{flex-wrap:wrap}.app header b{flex-basis:100%}.login{margin-inline:16px}.chat-thread form{flex-wrap:wrap}.chat-thread form input{flex-basis:100%}}

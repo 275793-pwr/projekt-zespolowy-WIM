@@ -21,7 +21,7 @@ export default function Upload() {
   const loading = useRef(null);
 
   async function load() {
-    if (loading.current) return loading.current;
+    if (loading.current) return;
     const request = api("/documents/");
     loading.current = request;
     try {

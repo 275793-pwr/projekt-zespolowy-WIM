@@ -61,7 +61,7 @@ function mockDocuments(path, opts) {
     const file = opts.form?.get("file");
     if (!file?.name?.toLowerCase().endsWith(".pdf")) return fail(400, "Wybierz plik PDF.");
     const doc = { id: crypto.randomUUID(), title: opts.form.get("title") || file.name,
-      created_at: new Date().toISOString(), status: "processing", failure_reason: "",
+      created_at: new Date().toISOString(), status: "uploaded", failure_reason: "",
       page_count: 0, chunk_count: 0, finish_at: Date.now() + 2000,
       demo_failure: file.name.toLowerCase().includes("scan") };
     docs.unshift(doc);
@@ -70,10 +70,12 @@ function mockDocuments(path, opts) {
   }
   if (path === "/documents/" && (!opts.method || opts.method === "GET")) {
     for (const doc of docs) {
-      if (doc.status === "processing" && Date.now() >= doc.finish_at) {
+      if (["uploaded", "processing"].includes(doc.status) && Date.now() >= doc.finish_at) {
         Object.assign(doc, doc.demo_failure
           ? { status: "failed", failure_reason: "PDF nie zawiera warstwy tekstowej." }
           : { status: "ready", page_count: 3, chunk_count: 8, failure_reason: "" });
+      } else if (doc.status === "uploaded") {
+        doc.status = "processing";
       }
     }
     save();

@@ -6,8 +6,9 @@ await mockRequest("/auth/login/", { body: JSON.stringify({ email: "admin@example
 const form = new FormData();
 form.append("file", new File(["%PDF-"], "regulamin.pdf"));
 const doc = await mockRequest("/documents/", { method: "POST", form });
-assert.equal(doc.status, "processing");
+assert.equal(doc.status, "uploaded");
 await assert.rejects(mockRequest("/documents/" + doc.id + "/", { method: "DELETE" }), { status: 409 });
+assert.equal((await mockRequest("/documents/"))[0].status, "processing");
 function finish() {
   const docs = JSON.parse(storage.get("mock-documents"));
   docs[0].finish_at = 0;
@@ -23,7 +24,9 @@ assert.deepEqual(await mockRequest("/documents/"), []);
 form.set("file", new File(["%PDF-"], "scan.pdf"));
 await mockRequest("/documents/", { method: "POST", form });
 finish();
-assert.equal((await mockRequest("/documents/"))[0].status, "failed");
+const [failed] = await mockRequest("/documents/");
+assert.equal(failed.status, "failed");
+assert.ok(failed.failure_reason);
 await mockRequest("/auth/login/", { body: JSON.stringify({ email: "student@example.com" }) });
 await assert.rejects(mockRequest("/documents/"), { status: 403 });
 console.log("Document lifecycle smoke test passed");
