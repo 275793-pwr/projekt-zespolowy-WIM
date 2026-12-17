@@ -58,6 +58,18 @@ Workflow `.github/workflows/tests.yml` uruchamia backend (pytest), frontend (smo
 
 Testy `e2e` zostawiają dane (wgrany PDF, rozmowy) w testowanej instancji. Testy jednostkowe API są w `backend/tests/` (`pytest`).
 
+## Logowanie przez Google
+
+Endpoint `POST /api/auth/google/` przyjmuje token ID z przycisku "Zaloguj przez Google" (pole `credential`), sprawdza go
+po stronie serwera i zwraca tę samą parę tokenów JWT co logowanie hasłem (`access`, `refresh`, `role`).
+
+- Konto o tym samym e-mailu jest łączone z kontem Google, a nowy użytkownik dostaje rolę studenta (bez hasła).
+- Konfiguracja w `.env`: `GOOGLE_CLIENT_ID` (z Google Cloud Console, typ "Aplikacja internetowa") oraz opcjonalnie
+  `GOOGLE_ALLOWED_DOMAINS` (domeny po przecinku; puste = bez ograniczeń). Bez `GOOGLE_CLIENT_ID` endpoint zwraca 503.
+- W Google Cloud Console dodaj do dozwolonych źródeł JavaScript adres aplikacji (np. `http://localhost:3000` lokalnie
+  i adres serwera). Dopóki aplikacja ma status "Testing", logować mogą się tylko dodani użytkownicy testowi.
+- Na serwerze Client ID pochodzi ze zmiennej repozytorium GitHuba `GOOGLE_CLIENT_ID` (workflow `deploy.yml`).
+
 ## Role
 
 - **Student** – zadaje pytania.

@@ -53,6 +53,9 @@ SIMPLE_JWT = {
 
 MEDIA_ROOT = env("MEDIA_ROOT", str(BASE_DIR / "media"))
 CHROMA_PATH = env("CHROMA_PATH", str(BASE_DIR / "chroma"))
+# Logowanie przez Google. Pusty GOOGLE_CLIENT_ID wyłącza endpoint; pusta lista domen = bez ograniczeń.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "")
+GOOGLE_ALLOWED_DOMAINS = [d.strip().lower() for d in env("GOOGLE_ALLOWED_DOMAINS", "").split(",") if d.strip()]
 MAX_PDF_BYTES = int(env("MAX_PDF_MB", "20")) * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_PDF_BYTES + 1024 * 1024
 
