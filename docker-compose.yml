@@ -30,6 +30,7 @@ services:
       context: ./frontend
       args:
         VITE_USE_MOCK: ${VITE_USE_MOCK:-false}
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     depends_on: [backend]
     ports: ["3000:80"]
 
