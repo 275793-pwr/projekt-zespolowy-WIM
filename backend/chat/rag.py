@@ -6,7 +6,7 @@ from django.conf import settings
 from django.db import transaction
 
 from documents import vectorstore
-from documents.models import DocumentChunk
+from documents.models import Document, DocumentChunk, DocumentStatus
 from llm import client as llm
 
 from .models import AnswerStatus, Citation, Conversation, Message, MessageRole, QueryLog, QueryStatus
@@ -46,9 +46,11 @@ def build_messages(question, hits):
 def retrieve(question):
     """Zwraca trafienia powyżej progu: [{chunk, score}]."""
     embedding = llm.embed([question])[0]
+    # Tylko dokumenty gotowe: w trakcie indeksowania, po błędzie i po usunięciu nie trafiają do odpowiedzi.
+    ready_ids = [str(pk) for pk in Document.objects.filter(status=DocumentStatus.READY).values_list("id", flat=True)]
     matches = [
         (chroma_id, score)
-        for chroma_id, score in vectorstore.query(embedding, settings.TOP_K)
+        for chroma_id, score in vectorstore.query(embedding, settings.TOP_K, document_ids=ready_ids)
         if score >= settings.SIMILARITY_THRESHOLD
     ]
     chunks = DocumentChunk.objects.select_related("document").in_bulk(

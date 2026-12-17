@@ -4,7 +4,7 @@ import logging
 from celery import shared_task
 from celery.signals import worker_ready
 
-from .indexing import fail_document, index_document
+from .indexing import IndexingBusy, fail_document, index_document
 from .models import Document, DocumentStatus
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,9 @@ def index_document_task(document_id):
     logger.info("indexing task started: document=%s title=%r", document.id, document.title)
     try:
         index_document(document)
+    except IndexingBusy:  # ktoś inny (np. ręczna reindeksacja) właśnie indeksuje ten dokument
+        logger.warning("indexing task skipped: document=%s is already being indexed", document.id)
+        return "busy"
     except Exception as error:  # nieoczekiwany błąd: dokument nie może zostać w „przetwarzanie” na zawsze
         logger.exception("indexing task crashed: document=%s", document.id)
         fail_document(document, f"Nieoczekiwany błąd indeksowania: {error}")
@@ -39,10 +42,12 @@ def requeue_interrupted_documents(**kwargs):
     """Po starcie workera zleca ponownie dokumenty zostawione w „przetwarzanie”.
 
     Gdy kontener workera zostanie zabity (SIGKILL, OOM, restart serwera), Redis nie wie, że zadanie przepadło, i oddaje je
-    dopiero po `visibility_timeout`. Bez tego dokument wisiałby w „przetwarzanie” przez godzinę. Zakładamy jeden worker
-    (jak w docker-compose); przy kilku workerach wystarczy, że jeden z nich to zrobi, bo indeksowanie jest idempotentne.
+    dopiero po `visibility_timeout`, a `_claim` przez `INDEXING_STALE_MINUTES` uznaje taki dokument za zajęty. Dlatego
+    zwalniamy go (status „wgrany”) i zlecamy od nowa. Zakładamy jeden worker (jak w docker-compose); indeksowanie jest
+    idempotentne, więc w najgorszym razie dokument zostanie zaindeksowany dwa razy.
     """
     ids = [str(pk) for pk in Document.objects.filter(status=DocumentStatus.PROCESSING).values_list("pk", flat=True)]
     for document_id in ids:
         logger.warning("worker started: re-queuing interrupted document %s", document_id)
+        Document.objects.filter(pk=document_id).update(status=DocumentStatus.UPLOADED)
         index_document_task.delay(document_id)

@@ -48,7 +48,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class OAuthAccount(models.Model):
-    """Przygotowane pod Google OAuth (nieużywane w MVP)."""
+    """Konto zewnętrznego dostawcy logowania (Google) powiązane z użytkownikiem."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="oauth_accounts")

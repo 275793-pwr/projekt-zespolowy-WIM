@@ -1,14 +1,14 @@
 import logging
 
 from rest_framework import status
-from rest_framework.generics import RetrieveDestroyAPIView
+from rest_framework.generics import RetrieveDestroyAPIView, get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsCorpusAdmin
 
-from .indexing import delete_document, fail_document
-from .models import Document, DocumentStatus
+from .indexing import IndexingBusy, delete_document, fail_document, reindex_document
+from .models import Document
 from .serializers import DocumentCreateSerializer, DocumentSerializer
 from .tasks import index_document_task
 
@@ -16,9 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 def enqueue_indexing(document):
-    """Oznacza dokument jako „przetwarzanie” i zleca indeksowanie workerowi."""
-    document.status = DocumentStatus.PROCESSING
-    document.save(update_fields=["status", "updated_at"])
+    """Zleca indeksowanie workerowi. Status „przetwarzanie” ustawia dopiero worker (`_claim`), więc do tego czasu
+    dokument ma status „wgrany” (czeka w kolejce)."""
     try:
         index_document_task.delay(str(document.id))
     except Exception as error:  # np. Redis niedostępny: upload nie może kończyć się błędem 500
@@ -58,3 +57,17 @@ class DocumentDetailView(RetrieveDestroyAPIView):
 
     def perform_destroy(self, instance):
         delete_document(instance)
+
+
+class DocumentReindexView(APIView):
+    """Ponowne indeksowanie dokumentu (np. po zmianie modelu embeddingów albo po błędzie)."""
+
+    permission_classes = [IsCorpusAdmin]
+
+    def post(self, request, pk):
+        document = get_object_or_404(Document, pk=pk)
+        try:
+            reindex_document(document)
+        except IndexingBusy:
+            return Response({"detail": "Dokument jest właśnie indeksowany."}, status=status.HTTP_409_CONFLICT)
+        return Response(DocumentSerializer(document).data)

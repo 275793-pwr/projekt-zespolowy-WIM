@@ -140,3 +140,21 @@ def test_worker_start_requeues_only_processing_documents(monkeypatch):
     ready.save()
     tasks.requeue_interrupted_documents()
     assert queued == [str(stuck.id)]
+    stuck.refresh_from_db()
+    assert stuck.status == DocumentStatus.UPLOADED  # zwolniony, inaczej _claim odrzuciłby zadanie
+
+
+def test_requeued_document_can_be_claimed_and_indexed(fake_embeddings, monkeypatch):
+    document = _document(_text_pdf("Tekst dokumentu o egzaminach i zaliczeniach"))
+    document.status = DocumentStatus.PROCESSING  # zostawiony przez zabitego workera
+    document.save()
+    monkeypatch.setattr(tasks.index_document_task, "delay", lambda _id: None)
+    tasks.requeue_interrupted_documents()
+    assert tasks.index_document_task(str(document.id)) == DocumentStatus.READY
+
+
+def test_task_skips_document_already_being_indexed(fake_embeddings):
+    document = _document(_text_pdf("Tekst dokumentu o egzaminach i zaliczeniach"))
+    document.status = DocumentStatus.PROCESSING
+    document.save()
+    assert tasks.index_document_task(str(document.id)) == "busy"

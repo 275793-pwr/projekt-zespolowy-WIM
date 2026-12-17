@@ -58,6 +58,18 @@ Workflow `.github/workflows/tests.yml` uruchamia backend (pytest), frontend (smo
 
 Testy `e2e` zostawiają dane (wgrany PDF, rozmowy) w testowanej instancji. Testy jednostkowe API są w `backend/tests/` (`pytest`).
 
+## Logowanie przez Google
+
+Endpoint `POST /api/auth/google/` przyjmuje token ID z przycisku "Zaloguj przez Google" (pole `credential`), sprawdza go
+po stronie serwera i zwraca tę samą parę tokenów JWT co logowanie hasłem (`access`, `refresh`, `role`).
+
+- Konto o tym samym e-mailu jest łączone z kontem Google, a nowy użytkownik dostaje rolę studenta (bez hasła).
+- Konfiguracja w `.env`: `GOOGLE_CLIENT_ID` (z Google Cloud Console, typ "Aplikacja internetowa") oraz opcjonalnie
+  `GOOGLE_ALLOWED_DOMAINS` (domeny po przecinku; puste = bez ograniczeń). Bez `GOOGLE_CLIENT_ID` endpoint zwraca 503.
+- W Google Cloud Console dodaj do dozwolonych źródeł JavaScript adres aplikacji (np. `http://localhost:3000` lokalnie
+  i adres serwera). Dopóki aplikacja ma status "Testing", logować mogą się tylko dodani użytkownicy testowi.
+- Na serwerze Client ID pochodzi ze zmiennej repozytorium GitHuba `GOOGLE_CLIENT_ID` (workflow `deploy.yml`).
+
 ## Role
 
 - **Student** – zadaje pytania.
@@ -109,12 +121,12 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f worker  
 
 ### Indeksowanie w tle (Celery + Redis)
 
-Wgrany PDF jest indeksowany przez osobny kontener `worker` (Celery), więc żądanie wgrania kończy się od razu, a czat działa w trakcie indeksowania. Dokument ma status `processing`, potem `ready` albo `failed` (z powodem w `failure_reason`; panel odświeża listę co 3 s).
+Wgrany PDF jest indeksowany przez osobny kontener `worker` (Celery), więc żądanie wgrania kończy się od razu, a czat działa w trakcie indeksowania. Dokument ma status `uploaded` (w kolejce), potem `processing` (worker go przejął), na końcu `ready` albo `failed` (z powodem w `failure_reason`; panel odświeża listę co 3 s).
 
 Usługi: `redis` (kolejka, dane w wolumenie `redisdata`), `chroma` (serwer bazy wektorowej: jedyny proces, który dotyka plików Chroma; API i worker łączą się z nim przez HTTP), `worker` (ten sam obraz i kod co `backend`, wspólny wolumen `appdata` z plikami PDF).
 
 - **Logi:** `docker compose logs -f worker`. Każde zadanie loguje start i wynik (`indexing task started/finished: document=<id> status=...`); wyjątki mają pełny traceback.
-- **Restart workera w trakcie indeksowania:** po starcie worker sam zleca ponownie dokumenty w statusie `processing`. Indeksowanie jest idempotentne (stare fragmenty i wektory są zastępowane), więc nic się nie dubluje.
+- **Restart workera w trakcie indeksowania:** po starcie worker sam zwalnia i zleca ponownie dokumenty w statusie `processing`. Indeksowanie jest idempotentne (stare fragmenty i wektory są zastępowane), więc nic się nie dubluje.
 - **Redis niedostępny przy wgrywaniu:** dokument dostaje status `failed` z komunikatem, aplikacja działa dalej. Po powrocie Redisa wgraj plik ponownie.
 - **Awaria dostawcy embeddingów / skan bez tekstu:** tylko ten dokument kończy jako `failed` z czytelnym powodem; worker i API nie są blokowane.
 - Stan workera: `docker compose ps` (healthcheck `celery inspect ping`).

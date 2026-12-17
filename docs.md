@@ -146,7 +146,7 @@ sequenceDiagram
     API-->>FE: 201 {id, title, status, failure_reason}
 ```
 
-Indeksowanie działa w tle: widok ustawia status `processing` i zleca zadanie `documents.index_document` (Celery, broker Redis), a odpowiedź `201` wraca od razu. Zadanie (`documents/tasks.py`) woła `index_document(doc)` w workerze; `acks_late` i ponowne zlecenie dokumentów `processing` przy starcie workera chronią przed utratą zadania po restarcie. Chroma działa jako osobny serwer (`CHROMA_HOST`), współdzielony przez API i worker.
+Indeksowanie działa w tle: widok zleca zadanie `documents.index_document` (Celery, broker Redis), a odpowiedź `201` wraca od razu (status `uploaded`; `processing` ustawia worker przez `_claim`). Zadanie (`documents/tasks.py`) woła `index_document(doc)` w workerze; `acks_late` i ponowne zlecenie dokumentów `processing` przy starcie workera chronią przed utratą zadania po restarcie. Chroma działa jako osobny serwer (`CHROMA_HOST`), współdzielony przez API i worker.
 
 ### Dzielenie na fragmenty (`documents/chunking.py`)
 

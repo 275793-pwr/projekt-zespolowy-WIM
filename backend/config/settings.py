@@ -55,8 +55,13 @@ MEDIA_ROOT = env("MEDIA_ROOT", str(BASE_DIR / "media"))
 CHROMA_PATH = env("CHROMA_PATH", str(BASE_DIR / "chroma"))
 CHROMA_HOST = env("CHROMA_HOST", "")  # niepusty: osobny serwer Chroma (wspólny dla API i workera)
 CHROMA_PORT = int(env("CHROMA_PORT", "8000"))
+# Logowanie przez Google. Pusty GOOGLE_CLIENT_ID wyłącza endpoint; pusta lista domen = bez ograniczeń.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "")
+GOOGLE_ALLOWED_DOMAINS = [d.strip().lower() for d in env("GOOGLE_ALLOWED_DOMAINS", "").split(",") if d.strip()]
 MAX_PDF_BYTES = int(env("MAX_PDF_MB", "20")) * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_PDF_BYTES + 1024 * 1024
+# Status "processing" starszy niż tyle minut uznajemy za porzucony (np. po restarcie workera).
+INDEXING_STALE_MINUTES = int(env("INDEXING_STALE_MINUTES", "30"))
 
 # --- LLM / RAG ---
 LLM_API_KEY = env("API_KEY", "")

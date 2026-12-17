@@ -1,21 +1,45 @@
 """Cykl życia dokumentu w indeksie: indeksowanie i usuwanie."""
 import logging
 import uuid
+from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from pypdf import PdfReader
 
 from llm import client as llm
 
 from . import vectorstore
 from .chunking import chunk_pages
-from .models import DocumentChunk, DocumentStatus
+from .models import Document, DocumentChunk, DocumentStatus
 
 logger = logging.getLogger(__name__)
 
 
 class IndexingError(Exception):
     """Komunikat trafia do `Document.failure_reason`."""
+
+
+class IndexingBusy(Exception):
+    """Ten dokument jest już indeksowany przez inne zadanie."""
+
+
+def _claim(document):
+    """Atomowo ustawia status "processing"; zwraca False, gdy indeksowanie już trwa.
+
+    Jedno zapytanie UPDATE z warunkiem, więc dwa równoległe zadania nie przejdą oba. Status "processing"
+    starszy niż INDEXING_STALE_MINUTES uznajemy za porzucony, żeby dokument nie utknął po awarii procesu."""
+    stale_before = timezone.now() - timedelta(minutes=settings.INDEXING_STALE_MINUTES)
+    claimed = (
+        Document.objects.filter(pk=document.pk)
+        .filter(~Q(status=DocumentStatus.PROCESSING) | Q(updated_at__lt=stale_before))
+        .update(status=DocumentStatus.PROCESSING, failure_reason="", updated_at=timezone.now())
+    )
+    if claimed:
+        document.refresh_from_db()
+    return bool(claimed)
 
 
 def _set_status(document, status, failure_reason=""):
@@ -28,11 +52,17 @@ def fail_document(document, reason):
     _set_status(document, DocumentStatus.FAILED, reason)
 
 
+def fail_document(document, reason):
+    _set_status(document, DocumentStatus.FAILED, reason)
+
+
 def _store_chunks(document, chunks, vectors):
-    """Zapisuje fragmenty w SQL i wektory w Chroma; przy błędzie nie zostaje żadne z nich."""
+    """Zapisuje fragmenty w SQL i wektory w Chroma; przy błędzie nie zostaje żadne z nich.
+
+    Wektory poprzedniego indeksu usuwamy dopiero po udanym zapisie nowych: ponowienie zadania nie tworzy
+    duplikatów, a nieudane indeksowanie nie odbiera dokumentowi starego indeksu."""
     chroma_ids = [str(uuid.uuid4()) for _ in chunks]
-    # ponowne indeksowanie (np. po restarcie workera): wektory z poprzedniej próby nie mogą zostać w Chroma
-    stale_ids = list(document.chunks.values_list("chroma_id", flat=True))
+    old_chroma_ids = list(document.chunks.values_list("chroma_id", flat=True))
     try:
         with transaction.atomic():
             DocumentChunk.objects.filter(document=document).delete()
@@ -53,9 +83,9 @@ def _store_chunks(document, chunks, vectors):
         vectorstore.delete_ids(chroma_ids)
         raise IndexingError(f"Błąd zapisu indeksu: {error}") from error
     try:
-        vectorstore.delete_ids(stale_ids)
-    except Exception:  # sieroty w Chroma nie wpływają na wyniki (brak wiersza SQL), więc tylko log
-        logger.exception("could not remove stale vectors of document %s", document.id)
+        vectorstore.delete_ids(old_chroma_ids)
+    except Exception:  # nowy indeks jest gotowy; osierocone wektory to tylko szum, nie błąd dokumentu
+        logger.exception("cleanup of old vectors failed")
 
 
 def _build_index(document):
@@ -78,13 +108,22 @@ def _build_index(document):
 
 
 def index_document(document):
-    """Indeksowanie synchroniczne; wołane z zadania Celery (`documents.tasks`) lub bezpośrednio w testach."""
-    _set_status(document, DocumentStatus.PROCESSING)
+    """Indeksowanie synchroniczne; wołane z zadania Celery (`documents.tasks`) i z reindeksacji.
+
+    Rzuca IndexingBusy, gdy dokument jest już indeksowany. Ponowny przebieg (retry zadania albo reindeksacja)
+    zastępuje stary indeks nowym."""
+    if not _claim(document):
+        raise IndexingBusy(str(document.pk))
     try:
         _build_index(document)
     except IndexingError as error:
         _set_status(document, DocumentStatus.FAILED, str(error))
     return document
+
+
+def reindex_document(document):
+    """Indeksuje dokument od nowa (np. po zmianie modelu embeddingów albo po błędzie)."""
+    return index_document(document)
 
 
 def delete_document(document):
