@@ -226,7 +226,7 @@ Treść pytania i fragmentów jest przepuszczana przez `html.escape`, więc wstr
 
 ### Cytaty
 
-Cytaty budowane są z fragmentów, które **faktycznie poszły do modelu** (te z progiem ≥ 0.23, max 5). Zapisywane są w `citations` z `position` równą numerowi [n] z promptu. Wycinek ma do 300 znaków. Odpowiedź API ma kształt z kontraktu:
+Cytaty budowane są z fragmentów, które **poszły do modelu** (próg ≥ 0.23, max 5) i które model **faktycznie zacytował** numerem [n] w odpowiedzi. Backend sprawdza cytaty (`rag.resolve_citations`): numery spoza listy źródeł są usuwane z tekstu, a pozostałe przenumerowywane na 1, 2, 3... w kolejności użycia, więc numer w tekście zawsze odpowiada pozycji na liście źródeł. Odpowiedź bez żadnego poprawnego cytatu nie trafia do studenta: dostaje odmowę (`status: refused`, bez źródeł), a wpis w `query_logs` ma status `refused` (z zapisanymi tokenami, bo model był wołany). Zapisywane są w `citations` z `position` równą numerowi [n] z odpowiedzi. Wycinek ma do 300 znaków. Odpowiedź API ma kształt z kontraktu:
 
 ```json
 {
