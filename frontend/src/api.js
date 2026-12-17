@@ -34,7 +34,7 @@ export const session = {
 
 export async function api(path, { method = "GET", json, form } = {}) {
   const jsonBody = json ? JSON.stringify(json) : undefined;
-  if (USE_MOCK) return mockRequest(path, { method, body: jsonBody });
+  if (USE_MOCK) return mockRequest(path, { method, body: jsonBody, form });
 
   const headers = {};
   if (session.token) headers.Authorization = `Bearer ${session.token}`;
@@ -47,7 +47,7 @@ export async function api(path, { method = "GET", json, form } = {}) {
     throw new ApiError(0, { detail: "Brak połączenia z serwerem." });
   }
   const data = await response.json().catch(() => null);
-  if (response.status === 401 && path !== "/auth/login/") onUnauthorized();
+  if (response.status === 401 && !["/auth/login/", "/auth/google/"].includes(path)) onUnauthorized();
   if (!response.ok) throw new ApiError(response.status, data);
   return data;
 }
