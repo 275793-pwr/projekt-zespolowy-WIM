@@ -1,0 +1,11 @@
+# Nakładka na docker-compose.yml dla testów integracyjnych: model zastąpiony atrapą.
+#   docker compose -f docker-compose.yml -f tests/e2e/compose.yml up -d --build
+services:
+  llm:
+    image: python:3.12-slim
+    command: python /stub_llm.py
+    volumes: ["./tests/e2e/stub_llm.py:/stub_llm.py:ro"]
+  backend:
+    environment:
+      LLM_BASE_URL: http://llm:9000
+      API_KEY: test
