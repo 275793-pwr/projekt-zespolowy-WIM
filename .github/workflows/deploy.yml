@@ -43,6 +43,8 @@ jobs:
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           API_KEY: ${{ secrets.API_KEY }}
           EMBEDDING_MODEL: ${{ secrets.EMBEDDING_MODEL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          GOOGLE_ALLOWED_DOMAINS: ${{ vars.GOOGLE_ALLOWED_DOMAINS }}
         run: |
           set -euo pipefail
           umask 077
@@ -74,6 +76,8 @@ jobs:
             echo "DJANGO_DEBUG=0"
             echo "DJANGO_ALLOWED_HOSTS=*"
             echo "MAX_PDF_MB=20"
+            echo "GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"
+            echo "GOOGLE_ALLOWED_DOMAINS=$GOOGLE_ALLOWED_DOMAINS"
           } > .env.new
           mv .env.new .env
 
