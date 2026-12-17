@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -57,7 +58,15 @@ def upload_pdf(admin):
         "Content-Type: application/pdf\r\n\r\n"
     ).encode() + PDF.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
     code, doc = call("/documents/", admin, body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    check("admin uploads PDF and it gets indexed", code == 201 and doc["status"] == "ready")
+    check("admin uploads PDF (indexing is queued)", code == 201)
+    # indeksowanie robi worker w tle: czekamy na koniec (limit 2 minuty)
+    for _ in range(60):
+        _, docs = call("/documents/", admin)
+        status = next((d["status"] for d in docs if d["id"] == doc["id"]), None)
+        if status in ("ready", "failed"):
+            break
+        time.sleep(2)
+    check("worker indexes the PDF", status == "ready")
 
 
 def first_phase(student, admin):

@@ -48,6 +48,14 @@ def _set_status(document, status, failure_reason=""):
     document.save(update_fields=["status", "failure_reason", "updated_at"])
 
 
+def fail_document(document, reason):
+    _set_status(document, DocumentStatus.FAILED, reason)
+
+
+def fail_document(document, reason):
+    _set_status(document, DocumentStatus.FAILED, reason)
+
+
 def _store_chunks(document, chunks, vectors):
     """Zapisuje fragmenty w SQL i wektory w Chroma; przy błędzie nie zostaje żadne z nich.
 
@@ -100,7 +108,7 @@ def _build_index(document):
 
 
 def index_document(document):
-    """Indeksowanie synchroniczne; później można je opakować w zadanie Celery bez zmian.
+    """Indeksowanie synchroniczne; wołane z zadania Celery (`documents.tasks`) i z reindeksacji.
 
     Rzuca IndexingBusy, gdy dokument jest już indeksowany. Ponowny przebieg (retry zadania albo reindeksacja)
     zastępuje stary indeks nowym."""

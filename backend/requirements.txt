@@ -9,3 +9,4 @@ google-auth>=2.30
 gunicorn>=23
 pytest>=8
 pytest-django>=4.9
+celery[redis]>=5.4

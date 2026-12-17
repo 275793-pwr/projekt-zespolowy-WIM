@@ -146,7 +146,7 @@ sequenceDiagram
     API-->>FE: 201 {id, title, status, failure_reason}
 ```
 
-Indeksowanie jest synchroniczne (w żądaniu). Funkcja `index_document(doc)` nie zależy od widoku, więc później można ją zawinąć w zadanie Celery bez zmian.
+Indeksowanie działa w tle: widok zleca zadanie `documents.index_document` (Celery, broker Redis), a odpowiedź `201` wraca od razu (status `uploaded`; `processing` ustawia worker przez `_claim`). Zadanie (`documents/tasks.py`) woła `index_document(doc)` w workerze; `acks_late` i ponowne zlecenie dokumentów `processing` przy starcie workera chronią przed utratą zadania po restarcie. Chroma działa jako osobny serwer (`CHROMA_HOST`), współdzielony przez API i worker.
 
 ### Dzielenie na fragmenty (`documents/chunking.py`)
 
@@ -333,7 +333,7 @@ flowchart TD
 
 | Funkcja | Gdzie dopinamy |
 |---|---|
-| Celery przy indeksowaniu | `documents/indexing.py::index_document` bez zmian, tylko wywołanie z zadania |
+| Celery przy indeksowaniu | zrobione: `documents/tasks.py` woła `index_document` (bez zmian logiki) |
 | Google OAuth | tabela `oauth_accounts` jest już powiązana z `users` |
 | Oceny odpowiedzi | tabela `message_feedback` |
 | Zmiana dostawcy LLM | wyłącznie `llm/client.py` oraz zmienne w `.env` |

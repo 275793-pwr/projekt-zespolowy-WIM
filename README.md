@@ -100,7 +100,7 @@ Wymagania na serwerze: Linux, Docker z pluginem `docker compose` (v2.24+), git, 
    Skrypt robi `git pull`, buduje obrazy, uruchamia usługi (`docker-compose.prod.yml`) i sprawdza, czy aplikacja odpowiada. Aplikacja działa na porcie 80 (zmiana: `HTTP_PORT` w `.env`).
 4. Konta testowe tworzą się tylko przy pustej bazie. Na produkcji **zmień hasła** lub usuń konta testowe (`docker compose ... exec backend python manage.py shell`).
 
-Aktualizacja: ponownie `./deploy/deploy.sh`. Dane (baza, Chroma, pliki PDF) są w wolumenach Dockera (`pgdata`, `appdata`) i przetrwają redeploy.
+Aktualizacja: ponownie `./deploy/deploy.sh`. Dane (baza, Chroma, pliki PDF, kolejka) są w wolumenach Dockera (`pgdata`, `appdata`, `redisdata`) i przetrwają redeploy.
 
 ### HTTPS
 
@@ -116,7 +116,22 @@ wim.example.pl {
 ```
 docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f backend
+docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f worker   # indeksowanie PDF
 ```
+
+### Indeksowanie w tle (Celery + Redis)
+
+Wgrany PDF jest indeksowany przez osobny kontener `worker` (Celery), więc żądanie wgrania kończy się od razu, a czat działa w trakcie indeksowania. Dokument ma status `uploaded` (w kolejce), potem `processing` (worker go przejął), na końcu `ready` albo `failed` (z powodem w `failure_reason`; panel odświeża listę co 3 s).
+
+Usługi: `redis` (kolejka, dane w wolumenie `redisdata`), `chroma` (serwer bazy wektorowej: jedyny proces, który dotyka plików Chroma; API i worker łączą się z nim przez HTTP), `worker` (ten sam obraz i kod co `backend`, wspólny wolumen `appdata` z plikami PDF).
+
+- **Logi:** `docker compose logs -f worker`. Każde zadanie loguje start i wynik (`indexing task started/finished: document=<id> status=...`); wyjątki mają pełny traceback.
+- **Restart workera w trakcie indeksowania:** po starcie worker sam zwalnia i zleca ponownie dokumenty w statusie `processing`. Indeksowanie jest idempotentne (stare fragmenty i wektory są zastępowane), więc nic się nie dubluje.
+- **Redis niedostępny przy wgrywaniu:** dokument dostaje status `failed` z komunikatem, aplikacja działa dalej. Po powrocie Redisa wgraj plik ponownie.
+- **Awaria dostawcy embeddingów / skan bez tekstu:** tylko ten dokument kończy jako `failed` z czytelnym powodem; worker i API nie są blokowane.
+- Stan workera: `docker compose ps` (healthcheck `celery inspect ping`).
+- Uwaga: baza Chroma jest teraz serwerem w kontenerze `chroma`. Istniejące dane w `appdata` są wczytywane bez migracji.
+- Lokalnie ze sztucznie wolnym dostawcą (żeby zobaczyć „przetwarzanie”): `STUB_EMBED_DELAY=15 docker compose -f docker-compose.yml -f tests/e2e/compose.yml up -d --build`.
 
 ### Automatyczne wdrażanie (self-hosted runner)
 

@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import status
 from rest_framework.generics import RetrieveDestroyAPIView, get_object_or_404
 from rest_framework.response import Response
@@ -5,9 +7,22 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsCorpusAdmin
 
-from .indexing import IndexingBusy, delete_document, index_document, reindex_document
+from .indexing import IndexingBusy, delete_document, fail_document, reindex_document
 from .models import Document
 from .serializers import DocumentCreateSerializer, DocumentSerializer
+from .tasks import index_document_task
+
+logger = logging.getLogger(__name__)
+
+
+def enqueue_indexing(document):
+    """Zleca indeksowanie workerowi. Status „przetwarzanie” ustawia dopiero worker (`_claim`), więc do tego czasu
+    dokument ma status „wgrany” (czeka w kolejce)."""
+    try:
+        index_document_task.delay(str(document.id))
+    except Exception as error:  # np. Redis niedostępny: upload nie może kończyć się błędem 500
+        logger.exception("could not enqueue indexing of document %s", document.id)
+        fail_document(document, f"Nie udało się zlecić indeksowania: {error}")
 
 
 class DocumentListCreateView(APIView):
@@ -22,7 +37,8 @@ class DocumentListCreateView(APIView):
         file = serializer.validated_data["file"]
         title = serializer.validated_data.get("title") or file.name.rsplit(".", 1)[0]
         document = Document.objects.create(title=title, file=file, uploaded_by=request.user)
-        index_document(document)
+        enqueue_indexing(document)
+        document.refresh_from_db()  # przy CELERY_TASK_ALWAYS_EAGER zadanie zdążyło już zmienić status
         return Response(
             {
                 "id": str(document.id),
