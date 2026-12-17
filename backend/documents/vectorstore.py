@@ -19,11 +19,14 @@ def delete_ids(ids):
         collection().delete(ids=list(ids))
 
 
-def query(vector, k):
-    """Zwraca [(chroma_id, podobieństwo)], najlepsze pierwsze. podobieństwo = 1 - odległość kosinusowa."""
+def query(vector, k, document_ids=None):
+    """Zwraca [(chroma_id, podobieństwo)], najlepsze pierwsze. podobieństwo = 1 - odległość kosinusowa.
+
+    document_ids ogranicza szukanie do podanych dokumentów (pusta lista = brak wyników)."""
     chunks = collection()
     count = chunks.count()
-    if count == 0:
+    if count == 0 or document_ids is not None and not document_ids:
         return []
-    result = chunks.query(query_embeddings=[vector], n_results=min(k, count))
+    where = {"document_id": {"$in": list(document_ids)}} if document_ids is not None else None
+    result = chunks.query(query_embeddings=[vector], n_results=min(k, count), where=where)
     return [(chroma_id, 1.0 - distance) for chroma_id, distance in zip(result["ids"][0], result["distances"][0])]

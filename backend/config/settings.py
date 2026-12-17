@@ -55,6 +55,8 @@ MEDIA_ROOT = env("MEDIA_ROOT", str(BASE_DIR / "media"))
 CHROMA_PATH = env("CHROMA_PATH", str(BASE_DIR / "chroma"))
 MAX_PDF_BYTES = int(env("MAX_PDF_MB", "20")) * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_PDF_BYTES + 1024 * 1024
+# Status "processing" starszy niż tyle minut uznajemy za porzucony (np. po restarcie workera).
+INDEXING_STALE_MINUTES = int(env("INDEXING_STALE_MINUTES", "30"))
 
 # --- LLM / RAG ---
 LLM_API_KEY = env("API_KEY", "")
